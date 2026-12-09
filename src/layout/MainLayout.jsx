@@ -1,4 +1,4 @@
-import { Avatar, Dropdown, Layout, Menu, Space, Typography } from 'antd'
+import { Avatar, Button, Dropdown, Layout, Menu, Result, Space, Typography } from 'antd'
 import {
   ApartmentOutlined,
   BarChartOutlined,
@@ -7,24 +7,28 @@ import {
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  SafetyOutlined,
   SolutionOutlined,
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons'
 import { useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { clearAuth, getUser } from '../utils/auth'
+import { logout } from '../api/auth'
+import { clearAuth, getFirstAllowedPath, getUser, hasPerm } from '../utils/auth'
 
 const { Header, Sider, Content } = Layout
 
 // 各管理模块（顶栏展示当前登录用户并提供退出登录）
+// perm 字段：持有该权限编码才在侧边栏展示并允许访问（没权限直接隐藏，不透出）
 const menuItems = [
-  { key: '/dept', icon: <ApartmentOutlined />, label: '部门管理' },
-  { key: '/employee', icon: <TeamOutlined />, label: '员工管理' },
-  { key: '/report', icon: <BarChartOutlined />, label: '报表统计' },
-  { key: '/class', icon: <SolutionOutlined />, label: '班级管理' },
+  { key: '/dept', icon: <ApartmentOutlined />, label: '部门管理', perm: 'dept:list' },
+  { key: '/employee', icon: <TeamOutlined />, label: '员工管理', perm: 'emp:list' },
+  { key: '/report', icon: <BarChartOutlined />, label: '报表统计', perm: 'report:view' },
+  { key: '/class', icon: <SolutionOutlined />, label: '班级管理', perm: 'clazz:list' },
   { key: '/student', icon: <IdcardOutlined />, label: '学员管理' },
-  { key: '/log', icon: <FileTextOutlined />, label: '日志管理' },
+  { key: '/log', icon: <FileTextOutlined />, label: '日志管理', perm: 'report:view' },
+  { key: '/role', icon: <SafetyOutlined />, label: '角色管理', perm: 'role:list' },
 ]
 
 export default function MainLayout() {
@@ -36,13 +40,24 @@ export default function MainLayout() {
   const user = getUser()
   const displayName = user?.name || user?.username || '未登录'
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      // Shiro 后端就绪（PRD Step 3）后真正销毁服务端 Session；未就绪时静默失败不影响本地登出
+      await logout()
+    } catch {
+      // ignore
+    }
     clearAuth()
     navigate('/login', { replace: true })
   }
 
-  const currentTitle =
-    menuItems.find((m) => pathname.startsWith(m.key))?.label ?? '后台管理系统'
+  const visibleMenuItems = menuItems.filter((m) => !m.perm || hasPerm(m.perm))
+  const antdMenuItems = visibleMenuItems.map(({ perm: _perm, ...item }) => item)
+
+  const currentMenu = menuItems.find((m) => pathname.startsWith(m.key))
+  const currentAllowed = !currentMenu?.perm || hasPerm(currentMenu.perm)
+
+  const currentTitle = currentMenu?.label ?? '后台管理系统'
 
   return (
     <Layout style={{ height: '100vh', overflow: 'hidden' }}>
@@ -52,7 +67,7 @@ export default function MainLayout() {
           theme="dark"
           mode="inline"
           selectedKeys={[pathname]}
-          items={menuItems}
+          items={antdMenuItems}
           onClick={({ key }) => navigate(key)}
         />
       </Sider>
@@ -93,7 +108,20 @@ export default function MainLayout() {
           </Dropdown>
         </Header>
         <Content className="app-content" style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
-          <Outlet />
+          {currentAllowed ? (
+            <Outlet />
+          ) : (
+            <Result
+              status="403"
+              title="403"
+              subTitle="抱歉，你没有权限访问该页面"
+              extra={
+                <Button type="primary" onClick={() => navigate(getFirstAllowedPath(), { replace: true })}>
+                  返回有权限的首页
+                </Button>
+              }
+            />
+          )}
         </Content>
       </Layout>
     </Layout>

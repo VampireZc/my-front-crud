@@ -3,6 +3,8 @@ import { App, Button, Card, DatePicker, Form, Input, Popconfirm, Space, Table, T
 import dayjs from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
 import { deleteClazz, listClazzs } from '../../api/clazz'
+import AuthButton from '../../components/AuthButton'
+import { hasPerm } from '../../utils/auth'
 import ClazzFormModal from './ClazzFormModal'
 
 const { RangePicker } = DatePicker
@@ -84,6 +86,8 @@ export default function ClassManage() {
     }
   }
 
+  const canOperate = hasPerm('clazz:update') || hasPerm('clazz:delete')
+
   const columns = [
     { title: 'ID', dataIndex: 'id', width: 70 },
     { title: '班级名称', dataIndex: 'name', width: 160 },
@@ -97,32 +101,39 @@ export default function ClassManage() {
       width: 100,
       render: (s) => (s ? <Tag color={STATUS_COLOR[s] ?? 'default'}>{s}</Tag> : '-'),
     },
-    {
-      title: '操作',
-      key: 'action',
-      width: 140,
-      render: (_, record) => (
-        <Space size={0}>
-          <Button
-            type="link"
-            size="small"
-            icon={<EditOutlined />}
-            onClick={() => {
-              setEditingId(record.id)
-              setFormNonce((n) => n + 1)
-              setModalOpen(true)
-            }}
-          >
-            编辑
-          </Button>
-          <Popconfirm title={`确定删除班级「${record.name}」吗？`} onConfirm={() => handleDelete(record)}>
-            <Button type="link" size="small" danger icon={<DeleteOutlined />}>
-              删除
-            </Button>
-          </Popconfirm>
-        </Space>
-      ),
-    },
+    ...(canOperate
+      ? [
+          {
+            title: '操作',
+            key: 'action',
+            width: 140,
+            render: (_, record) => (
+              <Space size={0}>
+                <AuthButton
+                  perm="clazz:update"
+                  type="link"
+                  size="small"
+                  icon={<EditOutlined />}
+                  onClick={() => {
+                    setEditingId(record.id)
+                    setFormNonce((n) => n + 1)
+                    setModalOpen(true)
+                  }}
+                >
+                  编辑
+                </AuthButton>
+                {hasPerm('clazz:delete') && (
+                  <Popconfirm title={`确定删除班级「${record.name}」吗？`} onConfirm={() => handleDelete(record)}>
+                    <Button type="link" size="small" danger icon={<DeleteOutlined />}>
+                      删除
+                    </Button>
+                  </Popconfirm>
+                )}
+              </Space>
+            ),
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -152,7 +163,8 @@ export default function ClassManage() {
         title="班级列表"
         extra={
           <Space>
-            <Button
+            <AuthButton
+              perm="clazz:add"
               type="primary"
               icon={<PlusOutlined />}
               onClick={() => {
@@ -162,7 +174,7 @@ export default function ClassManage() {
               }}
             >
               新增班级
-            </Button>
+            </AuthButton>
             <Button icon={<ReloadOutlined />} onClick={loadData}>
               刷新
             </Button>

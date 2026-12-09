@@ -1,9 +1,12 @@
-import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, UserOutlined } from '@ant-design/icons'
+import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SafetyCertificateOutlined, UserOutlined } from '@ant-design/icons'
 import { App, Avatar, Button, Card, DatePicker, Form, Input, Popconfirm, Select, Space, Table } from 'antd'
 import dayjs from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
 import { deleteEmps, listEmps } from '../../api/emp'
 import { GENDER_OPTIONS, JOB_MAP } from '../../constants/dict'
+import AuthButton from '../../components/AuthButton'
+import { hasPerm } from '../../utils/auth'
+import AssignRoleModal from './AssignRoleModal'
 import EmpFormModal from './EmpFormModal'
 
 const { RangePicker } = DatePicker
@@ -25,6 +28,7 @@ export default function EmployeeManage() {
   const [filterForm] = Form.useForm()
   const [modalOpen, setModalOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
+  const [roleEmp, setRoleEmp] = useState(null) // 打开分配角色弹窗的员工记录
   // 每次打开弹窗自增：配合 key 强制 EmpFormModal 整体重挂载，得到全新空 store，避免跨记录残留
   const [formNonce, setFormNonce] = useState(0)
 
@@ -100,6 +104,8 @@ export default function EmployeeManage() {
     }
   }
 
+  const canOperate = hasPerm('emp:update') || hasPerm('emp:delete') || hasPerm('role:update')
+
   const columns = [
     { title: 'ID', dataIndex: 'id', width: 70 },
     {
@@ -115,32 +121,48 @@ export default function EmployeeManage() {
     { title: '部门', dataIndex: 'deptName', width: 120, render: (v) => v ?? '-' },
     { title: '入职日期', dataIndex: 'entryDate', width: 130, render: fmtDate },
     { title: '薪资', dataIndex: 'salary', width: 100, render: (v) => (v != null ? `¥${v}` : '-') },
-    {
-      title: '操作',
-      key: 'action',
-      width: 140,
-      render: (_, record) => (
-        <Space size={0}>
-          <Button
-            type="link"
-            size="small"
-            icon={<EditOutlined />}
-            onClick={() => {
-              setEditingId(record.id)
-              setFormNonce((n) => n + 1)
-              setModalOpen(true)
-            }}
-          >
-            编辑
-          </Button>
-          <Popconfirm title={`确定删除员工「${record.name}」吗？`} onConfirm={() => handleDeleteOne(record)}>
-            <Button type="link" size="small" danger icon={<DeleteOutlined />}>
-              删除
-            </Button>
-          </Popconfirm>
-        </Space>
-      ),
-    },
+    ...(canOperate
+      ? [
+          {
+            title: '操作',
+            key: 'action',
+            width: 230,
+            render: (_, record) => (
+              <Space size={0}>
+                <AuthButton
+                  perm="emp:update"
+                  type="link"
+                  size="small"
+                  icon={<EditOutlined />}
+                  onClick={() => {
+                    setEditingId(record.id)
+                    setFormNonce((n) => n + 1)
+                    setModalOpen(true)
+                  }}
+                >
+                  编辑
+                </AuthButton>
+                {hasPerm('emp:delete') && (
+                  <Popconfirm title={`确定删除员工「${record.name}」吗？`} onConfirm={() => handleDeleteOne(record)}>
+                    <Button type="link" size="small" danger icon={<DeleteOutlined />}>
+                      删除
+                    </Button>
+                  </Popconfirm>
+                )}
+                <AuthButton
+                  perm="role:update"
+                  type="link"
+                  size="small"
+                  icon={<SafetyCertificateOutlined />}
+                  onClick={() => setRoleEmp(record)}
+                >
+                  分配角色
+                </AuthButton>
+              </Space>
+            ),
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -173,9 +195,10 @@ export default function EmployeeManage() {
         title="员工列表"
         extra={
           <Space>
-            <Button
+            <AuthButton
               type="primary"
               icon={<PlusOutlined />}
+              perm="emp:add"
               onClick={() => {
                 setEditingId(null)
                 setFormNonce((n) => n + 1)
@@ -183,19 +206,21 @@ export default function EmployeeManage() {
               }}
             >
               新增员工
-            </Button>
+            </AuthButton>
             <Button icon={<ReloadOutlined />} onClick={loadData}>
               刷新
             </Button>
-            <Popconfirm
-              title={`确定删除选中的 ${selectedRowKeys.length} 名员工吗？`}
-              onConfirm={handleBatchDelete}
-              disabled={!selectedRowKeys.length}
-            >
-              <Button danger icon={<DeleteOutlined />} disabled={!selectedRowKeys.length}>
-                批量删除{selectedRowKeys.length ? `（${selectedRowKeys.length}）` : ''}
-              </Button>
-            </Popconfirm>
+            {hasPerm('emp:delete') && (
+              <Popconfirm
+                title={`确定删除选中的 ${selectedRowKeys.length} 名员工吗？`}
+                onConfirm={handleBatchDelete}
+                disabled={!selectedRowKeys.length}
+              >
+                <Button danger icon={<DeleteOutlined />} disabled={!selectedRowKeys.length}>
+                  批量删除{selectedRowKeys.length ? `（${selectedRowKeys.length}）` : ''}
+                </Button>
+              </Popconfirm>
+            )}
           </Space>
         }
       >
@@ -204,7 +229,11 @@ export default function EmployeeManage() {
           columns={columns}
           dataSource={data}
           loading={loading}
-          rowSelection={{ selectedRowKeys, onChange: (keys) => setSelectedRowKeys(keys) }}
+          rowSelection={
+            hasPerm('emp:delete')
+              ? { selectedRowKeys, onChange: (keys) => setSelectedRowKeys(keys) }
+              : undefined
+          }
           scroll={{ x: 'max-content' }}
           pagination={{
             current: page,
@@ -232,6 +261,8 @@ export default function EmployeeManage() {
           }}
         />
       )}
+
+      {roleEmp && <AssignRoleModal emp={roleEmp} onClose={() => setRoleEmp(null)} />}
     </Space>
   )
 }

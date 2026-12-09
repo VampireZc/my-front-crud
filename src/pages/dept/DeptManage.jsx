@@ -3,6 +3,8 @@ import { App, Button, Card, Form, Input, Modal, Popconfirm, Space, Table } from 
 import dayjs from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
 import { addDept, deleteDept, getDept, listDepts, searchDept, updateDept } from '../../api/dept'
+import AuthButton from '../../components/AuthButton'
+import { hasPerm } from '../../utils/auth'
 
 const fmtTime = (v) => (v ? dayjs(v).format('YYYY-MM-DD HH:mm:ss') : '-')
 
@@ -117,28 +119,42 @@ export default function DeptManage() {
     }
   }
 
+  const canOperate = hasPerm('dept:update') || hasPerm('dept:delete')
+
   const columns = [
     { title: 'ID', dataIndex: 'id', width: 80 },
     { title: '部门名称', dataIndex: 'name' },
     { title: '创建时间', dataIndex: 'createTime', render: fmtTime, width: 200 },
     { title: '修改时间', dataIndex: 'updateTime', render: fmtTime, width: 200 },
-    {
-      title: '操作',
-      key: 'action',
-      width: 160,
-      render: (_, record) => (
-        <Space>
-          <Button type="link" size="small" icon={<EditOutlined />} onClick={() => openModal(record)}>
-            编辑
-          </Button>
-          <Popconfirm title="确定删除该部门吗？" onConfirm={() => handleDelete(record)}>
-            <Button type="link" size="small" danger>
-              删除
-            </Button>
-          </Popconfirm>
-        </Space>
-      ),
-    },
+    ...(canOperate
+      ? [
+          {
+            title: '操作',
+            key: 'action',
+            width: 160,
+            render: (_, record) => (
+              <Space>
+                <AuthButton
+                  perm="dept:update"
+                  type="link"
+                  size="small"
+                  icon={<EditOutlined />}
+                  onClick={() => openModal(record)}
+                >
+                  编辑
+                </AuthButton>
+                {hasPerm('dept:delete') && (
+                  <Popconfirm title="确定删除该部门吗？" onConfirm={() => handleDelete(record)}>
+                    <Button type="link" size="small" danger>
+                      删除
+                    </Button>
+                  </Popconfirm>
+                )}
+              </Space>
+            ),
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -166,9 +182,9 @@ export default function DeptManage() {
           >
             刷新
           </Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => openModal()}>
+          <AuthButton perm="dept:add" type="primary" icon={<PlusOutlined />} onClick={() => openModal()}>
             添加部门
-          </Button>
+          </AuthButton>
         </Space>
       }
     >

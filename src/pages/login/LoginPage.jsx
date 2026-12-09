@@ -2,10 +2,10 @@ import { LockOutlined, UserOutlined } from '@ant-design/icons'
 import { App, Button, Card, Form, Input, Typography } from 'antd'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { login } from '../../api/auth'
-import { setAuth } from '../../utils/auth'
+import { getUserinfo, login } from '../../api/auth'
+import { getFirstAllowedPath, setAuth, setPerms } from '../../utils/auth'
 
-// 登录页：提交用户名/密码 -> POST /login -> 存 token+用户 -> 跳转后台
+// 登录页：提交用户名/密码 -> POST /login -> 存 token+用户 -> 拉 /userinfo 存角色权限 -> 跳转后台
 export default function LoginPage() {
   const { message } = App.useApp()
   const navigate = useNavigate()
@@ -16,8 +16,15 @@ export default function LoginPage() {
     try {
       const data = await login({ username: values.username, password: values.password })
       setAuth(data?.token, { id: data?.id, username: data?.username, name: data?.name })
+      // Shiro 后端（PRD Step 3）提供 /userinfo 后拉取角色权限；旧后端 404 时静默降级，不阻塞登录
+      try {
+        const info = await getUserinfo()
+        setPerms(info?.perms ?? [], info?.roles ?? [])
+      } catch {
+        // /userinfo 未就绪：perms 为空，hasPerm 默认放行，页面行为与改造前一致
+      }
       message.success(`欢迎回来，${data?.name || data?.username || ''}`)
-      navigate('/dept', { replace: true })
+      navigate(getFirstAllowedPath(), { replace: true })
     } catch {
       // 失败提示已由 axios 拦截器统一处理
     } finally {
