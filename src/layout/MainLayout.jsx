@@ -1,4 +1,4 @@
-import { Avatar, Button, Dropdown, Layout, Menu, Result, Space, Typography } from 'antd'
+import { Avatar, Button, Dropdown, Layout, Menu, Result, Space, Spin, Typography } from 'antd'
 import {
   ApartmentOutlined,
   BarChartOutlined,
@@ -12,10 +12,10 @@ import {
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { logout } from '../api/auth'
-import { clearAuth, getFirstAllowedPath, getUser, hasPerm } from '../utils/auth'
+import { getUserinfo, logout } from '../api/auth'
+import { clearAuth, getFirstAllowedPath, getUser, hasPerm, setAuth, setPerms } from '../utils/auth'
 
 const { Header, Sider, Content } = Layout
 
@@ -33,8 +33,42 @@ const menuItems = [
 
 export default function MainLayout() {
   const [collapsed, setCollapsed] = useState(false)
+  const [, setAuthTick] = useState(0)
+  // 若本地尚未缓存用户信息或权限（如切到 5174 新端口共享 Cookie 访问），先等一次 /userinfo 同步完再渲染内容，避免闪现 403
+  const [syncing, setSyncing] = useState(
+    () => !getUser() || localStorage.getItem('userPerms') === null,
+  )
   const navigate = useNavigate()
   const { pathname } = useLocation()
+
+  // 挂载时自动向后端拉取一次 /userinfo：
+  // 1. 跨端口测试（5173 登录 -> 直接打开 5174）自动同步当前登录人、角色与权限
+  // 2. 管理员修改权限后，刷新页面即可同步最新菜单和按钮权限
+  useEffect(() => {
+    let dead = false
+    getUserinfo()
+      .then((info) => {
+        if (dead || !info) return
+        if (info.emp) {
+          setAuth(null, {
+            id: info.emp.id,
+            username: info.emp.username,
+            name: info.emp.name,
+          })
+        }
+        setPerms(info.perms ?? [], info.roles ?? [])
+        setAuthTick((n) => n + 1)
+      })
+      .catch(() => {
+        // 401 已由 request.js 自动跳转登录页
+      })
+      .finally(() => {
+        if (!dead) setSyncing(false)
+      })
+    return () => {
+      dead = true
+    }
+  }, [])
 
   // 顶栏当前登录用户：登录成功后写入 localStorage，这里读取展示
   const user = getUser()
@@ -108,7 +142,11 @@ export default function MainLayout() {
           </Dropdown>
         </Header>
         <Content className="app-content" style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
-          {currentAllowed ? (
+          {syncing ? (
+            <div style={{ textAlign: 'center', padding: '80px 0' }}>
+              <Spin size="large" />
+            </div>
+          ) : currentAllowed ? (
             <Outlet />
           ) : (
             <Result

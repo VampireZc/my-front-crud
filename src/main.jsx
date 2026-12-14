@@ -2,7 +2,6 @@
 import '@ant-design/v5-patch-for-react-19'
 import dayjs from 'dayjs'
 import 'dayjs/locale/zh-cn'
-import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
 import './index.css'
@@ -10,8 +9,4 @@ import './index.css'
 // dayjs 中文 locale：DatePicker/RangePicker 面板的月份、星期等文案来自 dayjs，需显式设为中文
 dayjs.locale('zh-cn')
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-)
+ReactDOM.createRoot(document.getElementById('root')).render(<App />)
