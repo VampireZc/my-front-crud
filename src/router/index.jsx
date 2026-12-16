@@ -9,6 +9,7 @@ import RoleManage from '../pages/role/RoleManage'
 import ClassManage from '../pages/class/ClassManage'
 import StudentManage from '../pages/student/StudentManage'
 import LogManage from '../pages/log/LogManage'
+import TaskManage from '../pages/task/TaskManage'
 import { getFirstAllowedPath } from '../utils/auth'
 
 const router = createBrowserRouter([
@@ -26,6 +27,7 @@ const router = createBrowserRouter([
       { path: 'class', element: <ClassManage /> },
       { path: 'student', element: <StudentManage /> },
       { path: 'log', element: <LogManage /> },
+      { path: 'task', element: <TaskManage /> },
       { path: 'role', element: <RoleManage /> },
     ],
   },

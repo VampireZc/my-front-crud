@@ -9,6 +9,7 @@ import {
   MenuUnfoldOutlined,
   SafetyOutlined,
   SolutionOutlined,
+  TagsOutlined,
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons'
@@ -27,6 +28,8 @@ const menuItems = [
   { key: '/report', icon: <BarChartOutlined />, label: '报表统计', perm: 'report:view' },
   { key: '/class', icon: <SolutionOutlined />, label: '班级管理', perm: 'clazz:list' },
   { key: '/student', icon: <IdcardOutlined />, label: '学员管理' },
+  // 后端接入 @RequiresPermissions("task:list") 并在 permission 表插入对应编码后，可在此补上 perm: 'task:list'
+  { key: '/task', icon: <TagsOutlined />, label: '批量打标' },
   { key: '/log', icon: <FileTextOutlined />, label: '日志管理', perm: 'report:view' },
   { key: '/role', icon: <SafetyOutlined />, label: '角色管理', perm: 'role:list' },
 ]

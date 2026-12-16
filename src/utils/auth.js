@@ -53,6 +53,7 @@ export const MENU_ROUTE_PERMS = [
   { path: '/report', perm: 'report:view' },
   { path: '/class', perm: 'clazz:list' },
   { path: '/student' },
+  { path: '/task' },
   { path: '/log', perm: 'report:view' },
   { path: '/role', perm: 'role:list' },
 ]
