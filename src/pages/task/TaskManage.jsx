@@ -9,7 +9,6 @@ import {
   RobotOutlined,
   SyncOutlined,
   TagsOutlined,
-  ThunderboltOutlined,
   WarningOutlined,
 } from '@ant-design/icons'
 import {
@@ -32,24 +31,19 @@ import {
 import dayjs from 'dayjs'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ENABLE_PROGRESS_POLLING, getTaskProgress, isTaskMockEnabled, listTasks, setTaskMockEnabled } from '../../api/task'
-import CreateShardTaskModal from './CreateShardTaskModal'
 import CreateTaskModal from './CreateTaskModal'
-import ShardTaskDetailDrawer from './ShardTaskDetailDrawer'
 import TaskDetailDrawer from './TaskDetailDrawer'
 
 const fmtTime = (v) => (v ? dayjs(v).format('YYYY-MM-DD HH:mm:ss') : '-')
 
-const isShardTask = (t) => t?.taskType === 'SHARD_FILE' || (t?.totalShards ?? 0) > 0 || Boolean(t?.filePath)
-
 const TASK_STATUS_META = {
   PENDING: { label: '排队中', color: 'default', icon: <ClockCircleOutlined /> },
-  SPLITTING: { label: '拆片中', color: 'cyan', icon: <SyncOutlined spin /> },
   RUNNING: { label: '消费中', color: 'processing', icon: <SyncOutlined spin /> },
   DONE: { label: '已完成', color: 'success', icon: <CheckCircleOutlined /> },
   PARTIAL_FAIL: { label: '部分失败', color: 'warning', icon: <WarningOutlined /> },
 }
 
-const isActiveStatus = (s) => s === 'PENDING' || s === 'SPLITTING' || s === 'RUNNING'
+const isActiveStatus = (s) => s === 'PENDING' || s === 'RUNNING'
 
 // 批量打标 / AI 自动打标任务管理页：
 // 1. 支持一键切换「Mock 模拟模式」与「真实后端联调」
@@ -67,8 +61,6 @@ export default function TaskManage() {
   const [total, setTotal] = useState(0)
   const [createOpen, setCreateOpen] = useState(false)
   const [createNonce, setCreateNonce] = useState(0)
-  const [shardCreateOpen, setShardCreateOpen] = useState(false)
-  const [shardCreateNonce, setShardCreateNonce] = useState(0)
   const [detailTask, setDetailTask] = useState(null)
   // 最近一次新提交且正在追踪的任务 ID，用于在顶部展示醒目的实时进度面板
   const [highlightTaskId, setHighlightTaskId] = useState(null)
@@ -131,9 +123,6 @@ export default function TaskManage() {
                 totalCount: pg.total || row.totalCount,
                 doneCount: pg.done,
                 failCount: pg.fail,
-                ...(pg.totalShards != null ? { totalShards: pg.totalShards } : {}),
-                ...(pg.doneShards != null ? { doneShards: pg.doneShards } : {}),
-                ...(pg.outputPath ? { outputPath: pg.outputPath } : {}),
                 status: pg.status,
                 updateTime: dayjs().format('YYYY-MM-DD HH:mm:ss'),
               }
@@ -160,20 +149,13 @@ export default function TaskManage() {
                 totalCount: pg.total || row.totalCount,
                 doneCount: pg.done,
                 failCount: pg.fail,
-                ...(pg.totalShards != null ? { totalShards: pg.totalShards } : {}),
-                ...(pg.doneShards != null ? { doneShards: pg.doneShards } : {}),
-                ...(pg.outputPath ? { outputPath: pg.outputPath } : {}),
                 status: pg.status,
                 updateTime: dayjs().format('YYYY-MM-DD HH:mm:ss'),
               }
             : row,
         ),
       )
-      message.success(
-        pg.totalShards
-          ? `任务 #${taskId}：分片 ${pg.doneShards ?? 0}/${pg.totalShards}，成功 ${pg.done.toLocaleString()} / 失败 ${pg.fail} / 共 ${pg.total.toLocaleString()}（${pg.status}）`
-          : `任务 #${taskId} 进度：成功 ${pg.done} / 失败 ${pg.fail} / 共 ${pg.total}（${pg.status}）`,
-      )
+      message.success(`任务 #${taskId} 进度：成功 ${pg.done} / 失败 ${pg.fail} / 共 ${pg.total}（${pg.status}）`)
     } catch {
       // 错误提示已由 axios 拦截器处理
     } finally {
@@ -219,22 +201,7 @@ export default function TaskManage() {
 
   const columns = [
     { title: '任务 ID', dataIndex: 'id', width: 90, render: (v) => <Typography.Text strong>#{v}</Typography.Text> },
-    {
-      title: '任务名称',
-      dataIndex: 'taskName',
-      width: 240,
-      ellipsis: true,
-      render: (name, record) => (
-        <Space size={6}>
-          {isShardTask(record) && (
-            <Tag color="orange" icon={<ThunderboltOutlined />} style={{ marginInlineEnd: 0 }}>
-              切片
-            </Tag>
-          )}
-          <span>{name}</span>
-        </Space>
-      ),
-    },
+    { title: '任务名称', dataIndex: 'taskName', width: 220, ellipsis: true },
     {
       title: '打标模式（MQ Tag）',
       dataIndex: 'mode',
@@ -270,21 +237,16 @@ export default function TaskManage() {
               success={{ percent: okPct }}
               status={running ? 'active' : failCnt > 0 ? 'exception' : 'success'}
             />
-            <Space size={10} style={{ fontSize: 12, color: '#666' }} wrap>
+            <Space size={10} style={{ fontSize: 12, color: '#666' }}>
               <span>
-                成功 <strong style={{ color: '#52c41a' }}>{doneCnt.toLocaleString()}</strong>
+                成功 <strong style={{ color: '#52c41a' }}>{doneCnt}</strong>
               </span>
               {failCnt > 0 && (
                 <span>
-                  失败 <strong style={{ color: '#ff4d4f' }}>{failCnt.toLocaleString()}</strong>
+                  失败/死信 <strong style={{ color: '#ff4d4f' }}>{failCnt}</strong>
                 </span>
               )}
-              <span>/ 共 {totalCnt.toLocaleString()} 条</span>
-              {isShardTask(record) && (record.totalShards ?? 0) > 0 && (
-                <Tag color="orange" style={{ marginInlineEnd: 0, fontSize: 11 }}>
-                  {record.doneShards ?? 0}/{record.totalShards} 片
-                </Tag>
-              )}
+              <span>/ 共 {totalCnt} 条</span>
             </Space>
           </div>
         )
@@ -514,16 +476,6 @@ export default function TaskManage() {
             >
               发起批量打标
             </Button>
-            <Button
-              icon={<ThunderboltOutlined />}
-              style={{ borderColor: '#fa8c16', color: '#d46b08' }}
-              onClick={() => {
-                setShardCreateNonce((n) => n + 1)
-                setShardCreateOpen(true)
-              }}
-            >
-              千万级切片任务
-            </Button>
           </Space>
         }
       >
@@ -562,52 +514,12 @@ export default function TaskManage() {
         />
       )}
 
-      {shardCreateOpen && (
-        <CreateShardTaskModal
-          key={shardCreateNonce}
-          open
-          mockEnabled={mockEnabled}
-          onCancel={() => setShardCreateOpen(false)}
-          onSuccess={(taskId) => {
-            setShardCreateOpen(false)
-            if (taskId != null) setHighlightTaskId(taskId)
-            setPage(1)
-            loadTasks(false)
-          }}
+      {detailTask && (
+        <TaskDetailDrawer
+          task={data.find((t) => t.id === detailTask.id) ?? detailTask}
+          onClose={() => setDetailTask(null)}
         />
       )}
-
-      {detailTask &&
-        (() => {
-          const latest = data.find((t) => t.id === detailTask.id) ?? detailTask
-          if (isShardTask(latest)) {
-            return (
-              <ShardTaskDetailDrawer
-                task={latest}
-                onClose={() => setDetailTask(null)}
-                onTaskUpdated={(pg) => {
-                  setData((prev) =>
-                    prev.map((row) =>
-                      row.id === pg.taskId
-                        ? {
-                            ...row,
-                            totalCount: pg.total || row.totalCount,
-                            doneCount: pg.done,
-                            failCount: pg.fail,
-                            ...(pg.totalShards != null ? { totalShards: pg.totalShards } : {}),
-                            ...(pg.doneShards != null ? { doneShards: pg.doneShards } : {}),
-                            ...(pg.outputPath ? { outputPath: pg.outputPath } : {}),
-                            status: pg.status,
-                          }
-                        : row,
-                    ),
-                  )
-                }}
-              />
-            )
-          }
-          return <TaskDetailDrawer task={latest} onClose={() => setDetailTask(null)} />
-        })()}
     </Space>
   )
 }

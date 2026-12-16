@@ -1,13 +1,9 @@
 import request from './request'
 import {
   mockGetTaskProgress,
-  mockListTaskFailItems,
   mockListTaskItems,
   mockListTasks,
-  mockListTaskShards,
-  mockRetryTaskFailedItems,
   mockSubmitBatchTagTask,
-  mockSubmitShardTagTask,
 } from './taskMock'
 
 // ===== 批量打标 / AI 自动打标接口层（支持 Mock 演示与真实后端一键切换）=====
@@ -55,14 +51,9 @@ export async function getTaskProgress(taskId) {
     : await request.get(`/tasks/${taskId}/progress`)
   return {
     taskId: Number(raw?.taskId ?? taskId),
-    taskType: raw?.taskType,
     total: Number(raw?.total ?? raw?.totalCount ?? 0),
     done: Number(raw?.done ?? raw?.doneCount ?? 0),
     fail: Number(raw?.fail ?? raw?.failCount ?? 0),
-    totalShards: raw?.totalShards != null ? Number(raw.totalShards) : undefined,
-    doneShards: raw?.doneShards != null ? Number(raw.doneShards) : undefined,
-    failShards: raw?.failShards != null ? Number(raw.failShards) : undefined,
-    outputPath: raw?.outputPath,
     status: raw?.status ?? 'PENDING',
   }
 }
@@ -81,43 +72,4 @@ export function listTaskItems(taskId, params) {
     return mockListTaskItems(taskId, params)
   }
   return request.get(`/tasks/${taskId}/items`, { params })
-}
-
-// ===== 千万级文件切片任务接口 =====
-
-// 提交千万级文件切片任务：POST /tasks/shard-tag
-// body: { taskName, mode, manualTags?, filePath, expectedRows, shardSize }
-export async function submitShardTagTask(payload) {
-  if (isTaskMockEnabled()) {
-    return mockSubmitShardTagTask(payload)
-  }
-  const res = await request.post('/tasks/shard-tag', payload)
-  if (typeof res === 'number' || typeof res === 'string') {
-    return { taskId: Number(res), status: 'SPLITTING' }
-  }
-  return res
-}
-
-// 分页查询分片列表：GET /tasks/{taskId}/shards?page=1&pageSize=10&status=
-export function listTaskShards(taskId, params) {
-  if (isTaskMockEnabled()) {
-    return mockListTaskShards(taskId, params)
-  }
-  return request.get(`/tasks/${taskId}/shards`, { params })
-}
-
-// 分页查询失败异常明细：GET /tasks/{taskId}/fail-items?page=1&pageSize=10
-export function listTaskFailItems(taskId, params) {
-  if (isTaskMockEnabled()) {
-    return mockListTaskFailItems(taskId, params)
-  }
-  return request.get(`/tasks/${taskId}/fail-items`, { params })
-}
-
-// 一键重跑全部失败项：POST /tasks/{taskId}/retry-failed
-export function retryTaskFailedItems(taskId) {
-  if (isTaskMockEnabled()) {
-    return mockRetryTaskFailedItems(taskId)
-  }
-  return request.post(`/tasks/${taskId}/retry-failed`)
 }

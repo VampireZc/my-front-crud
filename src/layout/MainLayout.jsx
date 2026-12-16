@@ -11,6 +11,7 @@ import {
   SolutionOutlined,
   TagsOutlined,
   TeamOutlined,
+  ThunderboltOutlined,
   UserOutlined,
 } from '@ant-design/icons'
 import { useEffect, useState } from 'react'
@@ -30,6 +31,7 @@ const menuItems = [
   { key: '/student', icon: <IdcardOutlined />, label: '学员管理' },
   // 后端接入 @RequiresPermissions("task:list") 并在 permission 表插入对应编码后，可在此补上 perm: 'task:list'
   { key: '/task', icon: <TagsOutlined />, label: '批量打标' },
+  { key: '/shard-task', icon: <ThunderboltOutlined />, label: '千万级切片打标' },
   { key: '/log', icon: <FileTextOutlined />, label: '日志管理', perm: 'report:view' },
   { key: '/role', icon: <SafetyOutlined />, label: '角色管理', perm: 'role:list' },
 ]
